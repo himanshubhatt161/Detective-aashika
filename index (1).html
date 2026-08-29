@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ACCESS RESTRICTED</title>
+<style>
+:root{
+  --bg:#08070c;
+  --bg2:#120e1e;
+  --panel:#171129;
+  --panel-edge:#2a2140;
+  --text:#eae6f6;
+  --muted:#8d84a8;
+  --accent:#ff3d81;
+  --accent2:#3dfff0;
+  --warn:#ffcf4d;
+  --danger:#ff4d4d;
+  --mono:'Courier New', Courier, monospace;
+  --display:'Trebuchet MS','Segoe UI',sans-serif;
+  --body:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--body);
+  min-height:100vh;
+  overflow-x:hidden;
+  -webkit-tap-highlight-color:transparent;
+}
+::selection{background:var(--accent);color:#000;}
+button{
+  font-family:inherit;
+  cursor:pointer;
+  border:none;
+  outline:none;
+  -webkit-tap-highlight-color:transparent;
+}
+input{font-family:inherit;}
+a{color:var(--accent2);}
+
+/* ---------- scanline / noise vignette ---------- */
+.scanlines{
+  pointer-events:none;
+  position:fixed; inset:0; z-index:9999;
+  background:repeating-linear-gradient(
+    to bottom,
+    rgba(255,255,255,0.018) 0px,
+    rgba(255,255,255,0.018) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode:overlay;
+}
+.vignette{
+  pointer-events:none;
+  position:fixed; inset:0; z-index:9998;
+  box-shadow:inset 0 0 18vw rgba(0,0,0,0.75);
+}
+
+/* ---------- utility ---------- */
+.hidden{display:none !important;}
+.glitch-text{
+  position:relative;
+  display:inline-block;
+}
+.flicker{animation:flicker 3.2s infinite;}
+@keyframes flicker{
+  0%,19%,21%,23%,25%,54%,56%,100%{opacity:1;}
+  20%,24%,55%{opacity:0.4;}
+}
+@keyframes shakeScreen{
+  0%,100%{transform:translate(0,0);}
+  10%{transform:translate(-6px,2px) rotate(-0.3deg);}
+  20%{transform:translate(5px,-3px) rotate(0.3deg);}
+  30%{transform:translate(-4px,3px);}
+  40%{transform:translate(6px,1px) rotate(0.2deg);}
+  50%{transform:translate(-5px,-2px);}
+  60%{transform:translate(4px,3px) rotate(-0.2deg);}
+  70%{transform:translate(-3px,-3px);}
+  80%{transform:translate(5px,2px);}
+  90%{transform:translate(-2px,1px);}
+}
+body.shake{animation:shakeScreen 0.5s linear;}
+body.lights-off::before{
+  content:'';
+  position:fixed; inset:0; z-index:9997;
+  background:#000;
+  animation:lightsFlicker 1.6s steps(2,end);
+}
+@keyframes lightsFlicker{
+  0%{opacity:1;} 15%{opacity:0.85;} 30%{opacity:1;} 45%{opacity:0.9;}
+  60%{opacity:1;} 100%{opacity:1;}
+}
+body.alarm-active .alarm-overlay{display:flex;}
+.alarm-overlay{
+  display:none;
+  position:fixed; inset:0; z-index:9996;
+  align-items:center; justify-content:center;
+  background:rgba(180,0,0,0.25);
+  animation:alarmPulse 0.5s infinite;
+  font-family:var(--mono);
+  font-size:clamp(20px,6vw,44px);
+  font-weight:bold;
+  color:#ffdada;
+  text-align:center;
+  padding:20px;
+  text-shadow:0 0 12px #ff0000;
+}
+@keyframes alarmPulse{
+  0%,100%{background:rgba(180,0,0,0.15);}
+  50%{background:rgba(180,0,0,0.45);}
+}
+
+.toast-wrap{
+  position:fixed; top:14px; left:50%; transform:translateX(-50%);
+  z-index:10001; display:flex; flex-direction:column; gap:8px;
+  align-items:center; width:100%; padding:0 12px; pointer-events:none;
+}
+.toast{
+  background:var(--panel);
+  border:1px solid var(--panel-edge);
+  border-left:3px solid var(--accent2);
+  color:var(--text);
+  padding:10px 16px;
+  border-radius:8px;
+  font-size:14px;
+  max-width:420px;
+  text-align:center;
+  box-shadow:0 8px 24px rgba(0,0,0,0.5);
+  animation:toastIn 0.25s ease, toastOut 0.4s ease 2.2s forwards;
+}
+@keyframes toastIn{from{opacity:0; transform:translateY(-10px);} to{opacity:1; transform:translateY(0);}}
+@keyframes toastOut{to{opacity:0; transform:translateY(-8px);}}
+
+/* ================= GATE ================= */
+#gate{
+  min-height:100vh;
+  display:flex; align-items:center; justify-content:center;
+  flex-direction:column;
+  padding:24px;
+  text-align:center;
+  position:relative;
+  background:
+    radial-gradient(ellipse at 50% 20%, rgba(255,61,129,0.06), transparent 60%),
+    radial-gradient(ellipse at 20% 80%, rgba(61,255,240,0.05), transparent 55%),
+    var(--bg);
+}
+.gate-eyebrow{
+  font-family:var(--mono);
+  letter-spacing:0.35em;
+  font-size:12px;
+  color:var(--danger);
+  margin-bottom:18px;
+  animation:flicker 2.6s infinite;
+}
+#gate h1{
+  font-family:var(--mono);
+  font-size:clamp(30px,8vw,64px);
+  letter-spacing:0.08em;
+  margin:0 0 14px;
+  color:#fff;
+  text-shadow:2px 0 var(--accent), -2px 0 var(--accent2);
+  animation:titleGlitch 6s infinite;
+}
+@keyframes titleGlitch{
+  0%,92%,100%{text-shadow:2px 0 var(--accent), -2px 0 var(--accent2);}
+  93%{text-shadow:-3px 0 var(--accent), 3px 0 var(--accent2); transform:translateX(-2px);}
+  95%{text-shadow:3px 1px var(--accent), -3px -1px var(--accent2); transform:translateX(2px);}
+  97%{transform:translateX(0);}
+}
+.gate-sub{
+  font-family:var(--mono);
+  color:var(--muted);
+  font-size:clamp(12px,2.6vw,15px);
+  margin-bottom:34px;
+  min-height:20px;
+}
+.gate-id{
+  font-family:var(--mono);
+  letter-spacing:0.25em;
+  font-size:13px;
+  color:var(--accent2);
+  margin-bottom:16px;
+}
+#gate-input{
+  background:#0e0b17;
+  border:1px solid var(--panel-edge);
+  color:var(--text);
+  padding:14px 16px;
+  font-size:16px;
+  width:min(320px,80vw);
+  text-align:center;
+  border-radius:6px;
+  letter-spacing:0.05em;
+}
+#gate-input:focus{border-color:var(--accent2); box-shadow:0 0 0 3px rgba(61,255,240,0.15);}
+.gate-btn-row{margin-top:18px; display:flex; gap:12px; flex-wrap:wrap; justify-content:center;}
+.btn{
+  font-family:var(--mono);
+  background:var(--panel);
+  border:1px solid var(--panel-edge);
+  color:var(--text);
+  padding:12px 22px;
+  border-radius:6px;
+  font-size:14px;
+  letter-spacing:0.08em;
+  transition:transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.btn:hover{transform:translateY(-2px); border-color:var(--accent2);}
+.btn:active{transform:translateY(0);}
+.btn-accent{background:var(--accent); border-color:var(--accent); color:#1a0410; font-weight:bold;}
+.btn-accent:hover{border-color:#fff;}
+#gate-status{
+  margin-top:22px; min-height:64px; font-family:var(--mono); font-size:14px;
+}
+#gate-status .line{margin:4px 0; opacity:0;}
+#gate-status .line.show{opacity:1; animation:toastIn 0.3s ease forwards;}
+.ok-line{color:var(--accent2);}
+.fail-line{color:var(--danger);}
+.shake-el{animation:shakeScreen 0.4s linear;}
+#gate.wrong #gate-input{border-color:var(--danger);}
+
+.enter-btn-wrap{margin-top:22px; min-height:50px;}
+
+/* ================= ROOM ================= */
+#room{
+  min-height:100vh;
+  padding:20px 16px 90px;
+  background:
+    radial-gradient(ellipse at 80% 0%, rgba(255,61,129,0.05), transparent 50%),
+    radial-gradient(ellipse at 10% 100%, rgba(61,255,240,0.05), transparent 50%),
+    var(--bg);
+}
+.room-header{
+  display:flex; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; gap:10px;
+  max-width:1000px; margin:0 auto 6px;
+  padding:10px 4px;
+  border-bottom:1px dashed var(--panel-edge);
+}
+.logo{
+  font-family:var(--mono); font-weight:bold; font-size:15px;
+  width:34px; height:34px; border-radius:50%;
+  background:var(--panel); border:1px solid var(--panel-edge);
+  display:flex; align-items:center; justify-content:center;
+  color:var(--accent2); user-select:none;
+}
+.room-title{
+  font-family:var(--mono); letter-spacing:0.12em;
+  font-size:clamp(15px,4vw,20px); color:#fff;
+}
+.room-status{
+  font-family:var(--mono); font-size:11px; color:var(--muted);
+  letter-spacing:0.05em;
+}
+.room-status b{color:var(--warn); font-weight:normal;}
+
+.room-intro{
+  max-width:1000px; margin:14px auto 24px; text-align:center;
+  font-family:var(--mono); color:var(--muted); font-size:13px;
+}
+
+.grid{
+  max-width:1000px; margin:0 auto;
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:18px;
+}
+.card{
+  background:var(--panel);
+  border:1px solid var(--panel-edge);
+  border-radius:12px;
+  padding:20px 18px;
+  position:relative;
+  transition:transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  overflow:hidden;
+}
+.card:hover{transform:translateY(-4px) rotate(-0.3deg); border-color:var(--accent2); box-shadow:0 14px 30px rgba(0,0,0,0.45);}
+.card::after{
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(120deg, transparent 40%, rgba(255,255,255,0.04) 50%, transparent 60%);
+  transform:translateX(-100%);
+  transition:transform 0.5s ease;
+}
+.card:hover::after{transform:translateX(100%);}
+.card-num{font-family:var(--mono); font-size:11px; color:var(--muted); letter-spacing:0.1em;}
+.card h3{font-family:var(--display); margin:6px 0 8px; font-size:19px; color:#fff;}
+.card p{margin:0 0 14px; font-size:13.5px; color:var(--muted); line-height:1.5;}
+.card .tag{
+  display:inline-block; font-family:var(--mono); font-size:10px;
+  padding:3px 8px; border-radius:20px; margin-bottom:10px;
+  background:rgba(255,61,129,0.12); color:var(--accent); letter-spacing:0.06em;
+}
+.card .tag.mystery{background:rgba(61,255,240,0.1); color:var(--accent2);}
+.card .tag.done{background:rgba(76,255,140,0.12); color:#6dffa9;}
+
+/* Overlays / modals */
+.overlay{
+  position:fixed; inset:0; z-index:200;
+  background:rgba(4,3,8,0.86);
+  display:flex; align-items:center; justify-content:center;
+  padding:18px;
+  backdrop-filter:blur(2px);
+}
+.modal{
+  background:var(--bg2);
+  border:1px solid var(--panel-edge);
+  border-radius:14px;
+  width:min(480px,94vw);
+  max-height:86vh;
+  overflow-y:auto;
+  padding:22px;
+  position:relative;
+  animation:modalIn 0.25s ease;
+}
+@keyframes modalIn{from{opacity:0; transform:scale(0.95) translateY(10px);} to{opacity:1; transform:scale(1) translateY(0);}}
+.modal-close{
+  position:absolute; top:12px; right:14px;
+  background:none; color:var(--muted); font-size:20px; line-height:1;
+  padding:4px 8px; border-radius:6px;
+}
+.modal-close:hover{color:var(--text); background:var(--panel);}
+.modal h2{font-family:var(--mono); font-size:16px; letter-spacing:0.08em; margin:0 0 14px; color:var(--accent2); padding-right:24px;}
+.modal .small{font-size:12px; color:var(--muted); font-family:var(--mono);}
+
+/* file cabinet */
+.file-list{display:flex; flex-direction:column; gap:10px; margin-top:6px;}
+.file-item{
+  display:flex; align-items:center; gap:10px;
+  background:var(--panel); border:1px solid var(--panel-edge);
+  padding:12px 14px; border-radius:8px; font-family:var(--mono); font-size:13.5px;
+  transition:border-color 0.15s ease;
+}
+.file-item:hover{border-color:var(--accent);}
+.file-icon{font-size:16px;}
+
+/* computer terminal */
+.terminal{
+  background:#050409; border:1px solid var(--panel-edge); border-radius:10px;
+  padding:14px; font-family:var(--mono); font-size:13px;
+  height:220px; overflow-y:auto; margin-bottom:10px; line-height:1.6;
+}
+.terminal .prompt-line{color:var(--accent2);}
+.terminal .resp-line{color:var(--text); margin-bottom:8px; white-space:pre-wrap;}
+.term-input-row{display:flex; gap:8px; align-items:center;}
+.term-input-row span{font-family:var(--mono); color:var(--accent2);}
+#term-input{
+  flex:1; background:#050409; border:1px solid var(--panel-edge); color:var(--text);
+  padding:10px 12px; border-radius:6px; font-size:13px;
+}
+
+/* drawer */
+.drawer-code-row{display:flex; gap:8px; justify-content:center; margin:16px 0;}
+#drawer-input{
+  width:140px; text-align:center; letter-spacing:0.5em;
+  background:#050409; border:1px solid var(--panel-edge); color:var(--text);
+  padding:12px; font-size:20px; border-radius:8px; font-family:var(--mono);
+}
+.drawer-msg{text-align:center; font-family:var(--mono); font-size:13px; min-height:20px; margin-top:6px;}
+.surprise-box{
+  margin-top:16px; text-align:center; background:var(--panel);
+  border:1px dashed var(--accent2); border-radius:10px; padding:16px;
+}
+.surprise-box p{color:var(--text); font-size:14px; min-height:40px;}
+
+/* random button room */
+.big-red-wrap{text-align:center;}
+.big-red{
+  background:linear-gradient(180deg,#ff5b5b,#c0102b);
+  color:#fff; font-family:var(--mono); font-weight:bold; letter-spacing:0.05em;
+  padding:22px 20px; border-radius:14px; font-size:16px; width:100%;
+  box-shadow:0 10px 0 #7a0a1c, 0 16px 24px rgba(0,0,0,0.5);
+  transition:transform 0.08s ease, box-shadow 0.08s ease;
+}
+.big-red:active{transform:translateY(8px); box-shadow:0 2px 0 #7a0a1c, 0 6px 14px rgba(0,0,0,0.5);}
+.press-count{margin-top:10px; font-family:var(--mono); font-size:11px; color:var(--muted); text-align:center;}
+
+/* wall */
+.wall-grid{
+  display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin-top:10px;
+}
+@media(max-width:420px){.wall-grid{grid-template-columns:repeat(4,1fr);}}
+.symbol{
+  aspect-ratio:1; background:#050409; border:1px solid var(--panel-edge); border-radius:8px;
+  display:flex; align-items:center; justify-content:center; font-size:19px; color:var(--muted);
+  transition:transform 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.symbol:hover{transform:scale(1.1); color:var(--accent2); border-color:var(--accent2);}
+.symbol.found-secret{color:var(--warn); border-color:var(--warn);}
+
+/* floating access granted button */
+#access-float{
+  position:fixed; left:50%; bottom:22px; transform:translate(-50%,140%);
+  z-index:150; opacity:0; transition:transform 0.5s cubic-bezier(.2,1.4,.4,1), opacity 0.5s ease;
+  font-family:var(--mono); background:var(--accent2); color:#04231f;
+  padding:14px 26px; border-radius:30px; font-weight:bold; letter-spacing:0.08em;
+  box-shadow:0 10px 30px rgba(61,255,240,0.35);
+}
+#access-float.show{transform:translate(-50%,0); opacity:1;}
+
+/* tiny dot easter egg */
+.tiny-dot{
+  position:fixed; bottom:6px; right:8px; width:7px; height:7px; border-radius:50%;
+  background:var(--muted); opacity:0.18; z-index:50; cursor:pointer;
+}
+.tiny-dot:hover{opacity:0.5;}
+
+/* fake 404 */
+#fake-404{
+  position:fixed; inset:0; z-index:500; background:#000; color:#fff;
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+  text-align:center; padding:20px; font-family:var(--mono);
+}
+#fake-404 h1{font-size:clamp(50px,16vw,120px); margin:0; color:var(--danger); text-shadow:3px 0 var(--accent2);}
+#fake-404 p{color:var(--muted); max-width:420px;}
+
+/* keyboard easter overlay reuses toast */
+
+/* ================= FINAL ROOM ================= */
+#final-room{
+  position:fixed; inset:0; z-index:300; overflow-y:auto;
+  background:radial-gradient(ellipse at 50% 0%, #fff7f2, #fdeee6 60%, #f7e4da);
+  color:#3a2e40; display:flex; align-items:center; justify-content:center; padding:26px;
+}
+.final-card{
+  max-width:520px; width:100%; text-align:center; padding:20px;
+}
+.final-eyebrow{
+  font-family:var(--mono); letter-spacing:0.3em; font-size:12px; color:#c98a5e; margin-bottom:14px;
+}
+#final-room h1{
+  font-family:var(--display); font-size:clamp(28px,7vw,42px); margin:0 0 18px; color:#4b3a52;
+}
+#final-room .fline{font-size:16px; margin:10px 0; color:#5c4a63; line-height:1.6;}
+.final-btn-row{display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:26px;}
+.fbtn{
+  font-family:var(--display); padding:13px 20px; border-radius:30px; font-size:14px;
+  background:#fff; border:1px solid #e7cdbb; color:#4b3a52; box-shadow:0 6px 16px rgba(90,60,50,0.08);
+  transition:transform 0.15s ease;
+}
+.fbtn:hover{transform:translateY(-2px);}
+.fbtn.primary{background:#4b3a52; color:#fff; border-color:#4b3a52;}
+#final-message, #final-nope, #final-curious{margin-top:22px;}
+.curious-star{
+  font-size:34px; cursor:pointer; display:inline-block; margin-top:10px; user-select:none;
+  transition:transform 0.2s ease;
+}
+.curious-star:hover{transform:rotate(20deg) scale(1.1);}
+
+/* ================= TERMINATED ================= */
+#terminated{
+  position:fixed; inset:0; z-index:400; background:#000; color:#fff;
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+  text-align:center; padding:20px;
+}
+#terminated h1{font-family:var(--mono); letter-spacing:0.15em; color:var(--danger); font-size:clamp(24px,6vw,36px);}
+#terminated p{color:var(--muted); font-family:var(--mono); font-size:14px;}
+#terminated a{font-family:var(--mono); font-size:12px; margin-top:20px; display:inline-block; color:var(--accent2);}
+
+@media (max-width:480px){
+  .modal{padding:16px;}
+  .terminal{height:180px;}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation:none !important; transition:none !important;}
+}
+</style>
+</head>
+<body>
+
+<div class="scanlines"></div>
+<div class="vignette"></div>
+<div class="toast-wrap" id="toast-wrap"></div>
+<span class="tiny-dot" id="tiny-dot" title=""></span>
+
+<!-- ============ GATE ============ -->
+<section id="gate">
+  <div class="gate-eyebrow">// UNAUTHORIZED CONNECTION DETECTED</div>
+  <h1>ACCESS RESTRICTED</h1>
+  <div class="gate-sub" id="gate-subline">This room was not supposed to be found.</div>
+
+  <div class="gate-id">IDENTITY REQUIRED</div>
+  <input type="text" id="gate-input" placeholder="Enter your name..." autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="gate-btn-row">
+    <button class="btn btn-accent" id="gate-submit">VERIFY IDENTITY</button>
+  </div>
+
+  <div id="gate-status"></div>
+  <div class="enter-btn-wrap" id="enter-btn-wrap"></div>
+</section>
+
+<!-- ============ SECRET ROOM ============ -->
+<section id="room" class="hidden">
+  <div class="room-header">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="logo" id="logo">A</div>
+      <div class="room-title">AASHIKA <span style="color:var(--muted);">//</span> SECRET ROOM</div>
+    </div>
+    <div class="room-status">SYSTEM STATUS: <b id="status-text">suspiciously normal</b></div>
+  </div>
+
+  <div class="room-intro">five things in this room. some are obvious. some are not. click everything.</div>
+
+  <div class="grid">
+
+    <div class="card" id="card-cabinet">
+      <div class="card-num">ROOM 01</div>
+      <span class="tag" id="tag-cabinet">unopened</span>
+      <h3>The File Cabinet</h3>
+      <p>A folder labeled <b>DO NOT OPEN</b>. That's not a real rule, right?</p>
+      <button class="btn">OPEN CABINET</button>
+    </div>
+
+    <div class="card" id="card-computer">
+      <div class="card-num">ROOM 02</div>
+      <span class="tag mystery" id="tag-computer">idle</span>
+      <h3>The Old Computer</h3>
+      <p>It's on. It's waiting. It's judging your typing speed.</p>
+      <button class="btn">USE COMPUTER</button>
+    </div>
+
+    <div class="card" id="card-drawer">
+      <div class="card-num">ROOM 03</div>
+      <span class="tag" id="tag-drawer">locked 🔐</span>
+      <h3>The Locked Drawer</h3>
+      <p>Needs a 4-digit code. The clues are scattered. Good luck, detective.</p>
+      <button class="btn">INSPECT DRAWER</button>
+    </div>
+
+    <div class="card" id="card-button">
+      <div class="card-num">ROOM 04</div>
+      <span class="tag" id="tag-button">armed</span>
+      <h3>The Suspicious Button</h3>
+      <p>A huge button that says <b>DO NOT PRESS</b>. So, obviously.</p>
+      <button class="btn">APPROACH BUTTON</button>
+    </div>
+
+    <div class="card" id="card-wall">
+      <div class="card-num">ROOM 05</div>
+      <span class="tag mystery" id="tag-wall">unexplored</span>
+      <h3>The Strange Wall</h3>
+      <p>Tiny symbols scratched into the wall. Most mean nothing. Probably.</p>
+      <button class="btn">EXAMINE WALL</button>
+    </div>
+
+  </div>
+</section>
+
+<button id="access-float">ACCESS GRANTED →</button>
+
+<!-- ============ MODALS ============ -->
+
+<div class="overlay hidden" id="overlay-cabinet">
+  <div class="modal">
+    <button class="modal-close" data-close="overlay-cabinet">✕</button>
+    <h2>FILE CABINET // DO NOT OPEN</h2>
+    <div class="file-list">
+      <div class="file-item" data-file="important"><span class="file-icon">📄</span> important.txt</div>
+      <div class="file-item" data-file="classified"><span class="file-icon">🔒</span> classified.txt</div>
+      <div class="file-item" data-file="why"><span class="file-icon">❓</span> why_am_i_here.txt</div>
+      <div class="file-item" data-file="totallynot"><span class="file-icon">🙄</span> totally_not_about_you.txt</div>
+    </div>
+    <p class="small" style="margin-top:14px;">tip: click a file.</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="overlay-file">
+  <div class="modal" style="max-width:380px;">
+    <button class="modal-close" data-close="overlay-file">✕</button>
+    <h2 id="file-title">FILE</h2>
+    <div id="file-body" style="font-size:14px; line-height:1.6; color:var(--text);"></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="overlay-computer">
+  <div class="modal">
+    <button class="modal-close" data-close="overlay-computer">✕</button>
+    <h2>TERMINAL v0.9</h2>
+    <div class="terminal" id="term-output">
+      <div class="resp-line">SYSTEM BOOT... OK<br>type <b>help</b> if you're lost.</div>
+    </div>
+    <div class="term-input-row">
+      <span>&gt;</span>
+      <input id="term-input" type="text" placeholder="ENTER COMMAND:" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="overlay-drawer">
+  <div class="modal" style="max-width:400px; text-align:center;">
+    <button class="modal-close" data-close="overlay-drawer">✕</button>
+    <h2>LOCKED DRAWER</h2>
+    <p class="small">enter the 4-digit code. it's hidden somewhere in this room. keep clicking things.</p>
+    <div class="drawer-code-row">
+      <input id="drawer-input" type="text" inputmode="numeric" maxlength="4" placeholder="----">
+    </div>
+    <button class="btn btn-accent" id="drawer-unlock-btn">UNLOCK</button>
+    <div class="drawer-msg" id="drawer-msg"></div>
+    <div class="surprise-box hidden" id="surprise-box">
+      <div class="small" style="color:var(--warn); margin-bottom:8px;">YOU FOUND SOMETHING.</div>
+      <p id="surprise-text">click below for something completely useless.</p>
+      <button class="btn" id="surprise-btn">GIVE ME ANOTHER</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="overlay-button">
+  <div class="modal" style="max-width:380px; text-align:center;">
+    <button class="modal-close" data-close="overlay-button">✕</button>
+    <h2>??? UNKNOWN DEVICE ???</h2>
+    <p class="small" style="margin-bottom:16px;">it's just a button. probably.</p>
+    <div class="big-red-wrap">
+      <button class="big-red" id="the-button">DO NOT PRESS</button>
+      <div class="press-count" id="press-count">presses: 0</div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="overlay-wall">
+  <div class="modal">
+    <button class="modal-close" data-close="overlay-wall">✕</button>
+    <h2>THE WALL</h2>
+    <p class="small">something is scratched into this wall. click around.</p>
+    <div class="wall-grid" id="wall-grid"></div>
+  </div>
+</div>
+
+<div id="fake-404" class="hidden">
+  <h1>404</h1>
+  <p>THIS PAGE DOES NOT EXIST. (or does it, and it just doesn't like you?)</p>
+  <button class="btn" id="close-404">GO BACK, DETECTIVE</button>
+</div>
+
+<!-- ============ FINAL ROOM ============ -->
+<div id="final-room" class="hidden">
+  <div class="final-card">
+    <div class="final-eyebrow">ACCESS GRANTED</div>
+    <h1>Okay… you found everything.</h1>
+    <p class="fline">I could've just given you the surprise.</p>
+    <p class="fline">But where's the fun in that? 😭</p>
+
+    <div class="final-btn-row" id="final-btn-row">
+      <button class="fbtn primary" id="btn-onemore">ONE MORE THING</button>
+      <button class="fbtn" id="btn-nope">NOPE I'M DONE</button>
+      <button class="fbtn" id="btn-curious">I'M CURIOUS</button>
+    </div>
+
+    <div id="final-message" class="hidden">
+      <p class="fline">I just wanted to make something random that would hopefully make you smile for a few minutes.</p>
+      <p class="fline">That's it. No hidden agenda.</p>
+      <p class="fline">Now get out before I add another room. 😭</p>
+      <button class="fbtn primary" id="btn-exit" style="margin-top:14px;">EXIT SECRET ROOM</button>
+    </div>
+
+    <div id="final-nope" class="hidden">
+      <p class="fline">Fair enough 💀</p>
+      <p class="fline">You escaped the Secret Room.</p>
+      <button class="fbtn" id="btn-exit2" style="margin-top:10px;">EXIT SECRET ROOM</button>
+    </div>
+
+    <div id="final-curious" class="hidden">
+      <p class="fline">huh. curious about what, exactly? click the star. that's all I've got.</p>
+      <span class="curious-star" id="curious-star">✨</span>
+      <p class="fline hidden" id="curious-result"></p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ TERMINATED ============ -->
+<div id="terminated" class="hidden">
+  <h1>SESSION TERMINATED</h1>
+  <p>See you around, detective.</p>
+  <a href="#" id="reopen-link">reopen the room?</a>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------------- audio ---------------- */
+let actx;
+function tone(freq, dur, type, vol){
+  try{
+    if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    g.gain.value = vol!==undefined?vol:0.05;
+    o.connect(g); g.connect(actx.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+    o.stop(actx.currentTime + dur + 0.02);
+  }catch(e){}
+}
+function sfx(name){
+  if(name==='click') tone(520,0.06,'square',0.03);
+  else if(name==='success'){ tone(660,0.09,'sine',0.05); setTimeout(()=>tone(990,0.12,'sine',0.05),90); }
+  else if(name==='error'){ tone(180,0.2,'sawtooth',0.05); }
+  else if(name==='glitch'){ tone(90,0.15,'square',0.04); tone(400,0.08,'square',0.02); }
+  else if(name==='open') tone(340,0.08,'triangle',0.04);
+  else if(name==='alarm') tone(880,0.3,'square',0.04);
+  else if(name==='unlock'){ tone(500,0.08,'sine',0.05); setTimeout(()=>tone(760,0.08,'sine',0.05),80); setTimeout(()=>tone(1020,0.15,'sine',0.05),160); }
+}
+
+/* ---------------- toast ---------------- */
+function toast(msg){
+  const wrap = document.getElementById('toast-wrap');
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  wrap.appendChild(t);
+  setTimeout(()=>{ t.remove(); }, 2700);
+}
+
+/* ---------------- overlays ---------------- */
+function openOverlay(id){
+  document.getElementById(id).classList.remove('hidden');
+}
+function closeOverlay(id){
+  document.getElementById(id).classList.add('hidden');
+}
+document.querySelectorAll('[data-close]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{ sfx('click'); closeOverlay(btn.getAttribute('data-close')); });
+});
+document.querySelectorAll('.overlay').forEach(ov=>{
+  ov.addEventListener('click', (e)=>{ if(e.target === ov) closeOverlay(ov.id); });
+});
+
+/* ================= GATE ================= */
+const gateInput = document.getElementById('gate-input');
+const gateStatus = document.getElementById('gate-status');
+const enterWrap = document.getElementById('enter-btn-wrap');
+const gateSection = document.getElementById('gate');
+let wrongAttempts = 0;
+const wrongLines = [
+  ["Nice try 💀", "You are definitely not Aashika."],
+  ["Access denied.", "Try again? Or don't. Up to you."],
+  ["Still not Aashika.", "The room remains unimpressed."],
+  ["Okay this is just sad now.", "Type the name. The actual name."]
+];
+
+function addLine(container, text, cls, delay){
+  const d = document.createElement('div');
+  d.className = 'line ' + (cls||'');
+  d.textContent = text;
+  container.appendChild(d);
+  setTimeout(()=>d.classList.add('show'), delay||10);
+}
+
+function checkIdentity(){
+  const val = (gateInput.value||'').trim().toLowerCase();
+  gateStatus.innerHTML = '';
+  enterWrap.innerHTML = '';
+  if(!val){
+    sfx('error');
+    return;
+  }
+  if(val === 'aashika'){
+    sfx('success');
+    gateSection.classList.remove('wrong');
+    addLine(gateStatus, 'Identity confirmed.', 'ok-line', 50);
+    addLine(gateStatus, '...you actually found it.', 'ok-line', 500);
+    setTimeout(()=>{
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-accent';
+      btn.textContent = 'ENTER THE ROOM →';
+      btn.addEventListener('click', enterRoom);
+      enterWrap.appendChild(btn);
+    }, 1000);
+  } else {
+    sfx('error');
+    gateSection.classList.add('wrong');
+    document.body.classList.add('shake');
+    setTimeout(()=>document.body.classList.remove('shake'), 450);
+    const pair = wrongLines[Math.min(wrongAttempts, wrongLines.length-1)];
+    addLine(gateStatus, pair[0], 'fail-line', 30);
+    addLine(gateStatus, pair[1], 'fail-line', 250);
+    wrongAttempts++;
+  }
+}
+
+document.getElementById('gate-submit').addEventListener('click', checkIdentity);
+gateInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') checkIdentity(); });
+
+function enterRoom(){
+  sfx('unlock');
+  document.getElementById('gate').classList.add('hidden');
+  document.getElementById('room').classList.remove('hidden');
+  cycleStatus();
+}
+
+/* ---------------- room status cycling ---------------- */
+const statusMessages = [
+  'suspiciously normal',
+  'definitely fine',
+  'nothing to see here',
+  '99% stable',
+  'mildly chaotic',
+  'watching you click things',
+  'probably not haunted'
+];
+function cycleStatus(){
+  const el = document.getElementById('status-text');
+  setInterval(()=>{
+    el.textContent = statusMessages[Math.floor(Math.random()*statusMessages.length)];
+  }, 6000);
+}
+
+/* ================= PROGRESS TRACKING ================= */
+const progress = { cabinet:false, computer:false, drawer:false, wall:false };
+function checkProgress(){
+  if(progress.cabinet && progress.computer && progress.drawer && progress.wall){
+    const btn = document.getElementById('access-float');
+    if(!btn.classList.contains('show')){
+      btn.classList.add('show');
+      sfx('success');
+      toast('All secrets found. Something appeared at the bottom of the screen.');
+    }
+  }
+}
+
+/* ================= ROOM 01: FILE CABINET ================= */
+document.getElementById('card-cabinet').querySelector('button').addEventListener('click', ()=>{
+  sfx('open');
+  openOverlay('overlay-cabinet');
+  if(!progress.cabinet){
+    progress.cabinet = true;
+    document.getElementById('tag-cabinet').textContent = 'opened';
+    document.getElementById('tag-cabinet').classList.add('done');
+    checkProgress();
+  }
+});
+
+const fileContents = {
+  important: {
+    title: 'important.txt',
+    body: "This file is not important.<br><br>I just named it that so you'd click it first. It worked."
+  },
+  classified: {
+    title: 'classified.txt',
+    body: "CLASSIFIED. Level 9 clearance required.<br><br>...okay fine, here's a clue since you clicked: <b>digit one of the drawer code is 4.</b><br>Don't tell the drawer I told you."
+  },
+  why: {
+    title: 'why_am_i_here.txt',
+    body: "Honestly? I don't know either.<br><br>You clicked it though. So technically this is your fault."
+  },
+  totallynot: {
+    title: 'totally_not_about_you.txt',
+    body: "This file is 100% not about you.<br><br>(It is entirely about you.)"
+  }
+};
+document.querySelectorAll('.file-item').forEach(item=>{
+  item.addEventListener('click', ()=>{
+    sfx('click');
+    const data = fileContents[item.getAttribute('data-file')];
+    document.getElementById('file-title').textContent = data.title;
+    document.getElementById('file-body').innerHTML = data.body;
+    openOverlay('overlay-file');
+  });
+});
+
+/* ================= ROOM 02: COMPUTER ================= */
+document.getElementById('card-computer').querySelector('button').addEventListener('click', ()=>{
+  sfx('open');
+  openOverlay('overlay-computer');
+  setTimeout(()=>document.getElementById('term-input').focus(), 150);
+});
+
+const termOutput = document.getElementById('term-output');
+const termInput = document.getElementById('term-input');
+const usedCommands = new Set();
+
+function termPrint(cmd, resp){
+  const line = document.createElement('div');
+  line.innerHTML = '<span class="prompt-line">&gt; ' + cmd + '</span>';
+  termOutput.appendChild(line);
+  const respLine = document.createElement('div');
+  respLine.className = 'resp-line';
+  respLine.innerHTML = resp;
+  termOutput.appendChild(respLine);
+  termOutput.scrollTop = termOutput.scrollHeight;
+}
+
+const commandResponses = {
+  help: "Available commands: help, secret, aashika, mystery, coffee, onepiece, 404.<br>...there might be more. I'm not telling you which.",
+  secret: "You thought THAT was the secret?<br>Cute.",
+  aashika: "Yes. This whole room. All of it. It's you.",
+  mystery: "Some say the drawer has a code. Here's a piece nobody asked for:<br><b>digit two is 0.</b> Forget I said that.",
+  coffee: "☕ coffee.exe has stopped responding.<br>Try tea. Or don't. I'm a terminal, not a barista.",
+  onepiece: "It's not real. I'm sorry.<br>(Luffy would disagree.)",
+  whoami: "You are the main character of this incredibly low-budget production.",
+  sudo: "Nice try. This isn't that kind of terminal.",
+  exit: "You can't exit. This is a prison now.<br>(kidding. close the window whenever.)",
+  clear: "__CLEAR__"
+};
+
+function handleCommand(raw){
+  const cmd = raw.trim().toLowerCase();
+  if(!cmd) return;
+  if(cmd === '404'){
+    termPrint(cmd, "loading page... just kidding.");
+    setTimeout(()=>{ document.getElementById('fake-404').classList.remove('hidden'); }, 400);
+    usedCommands.add(cmd);
+  } else if(cmd === 'clear'){
+    termOutput.innerHTML = '';
+  } else if(commandResponses[cmd]){
+    termPrint(cmd, commandResponses[cmd]);
+    usedCommands.add(cmd);
+  } else {
+    termPrint(cmd, "command not found. try 'help'. or don't, I'm not your boss.");
+  }
+  sfx('click');
+  if(usedCommands.size >= 2 && !progress.computer){
+    progress.computer = true;
+    document.getElementById('tag-computer').textContent = 'accessed';
+    document.getElementById('tag-computer').classList.add('done');
+    checkProgress();
+  }
+}
+
+termInput.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter'){
+    handleCommand(termInput.value);
+    termInput.value = '';
+  }
+});
+
+document.getElementById('close-404').addEventListener('click', ()=>{
+  sfx('click');
+  document.getElementById('fake-404').classList.add('hidden');
+});
+
+/* ================= ROOM 03: DRAWER ================= */
+const DRAWER_CODE = '4023';
+document.getElementById('card-drawer').querySelector('button').addEventListener('click', ()=>{
+  sfx('open');
+  openOverlay('overlay-drawer');
+});
+let drawerUnlocked = false;
+const surpriseLines = [
+  "Random fact: you've now spent longer here than most people take to pick a Netflix show.",
+  "Achievement unlocked: Professional Secret Room Detective.",
+  "This drawer used to have snacks. They're gone now. Sorry.",
+  "You are 73% more curious than the average visitor. Statistically unverified.",
+  "Congratulations, you've won absolutely nothing. But you tried.",
+  "Plot twist: there was never a bigger prize. This was always it."
+];
+document.getElementById('drawer-unlock-btn').addEventListener('click', ()=>{
+  const val = document.getElementById('drawer-input').value.trim();
+  const msg = document.getElementById('drawer-msg');
+  if(val === DRAWER_CODE){
+    sfx('unlock');
+    msg.style.color = 'var(--accent2)';
+    msg.textContent = 'YOU FOUND SOMETHING.';
+    document.getElementById('surprise-box').classList.remove('hidden');
+    document.getElementById('surprise-text').textContent = surpriseLines[0];
+    if(!drawerUnlocked){
+      drawerUnlocked = true;
+      progress.drawer = true;
+      document.getElementById('tag-drawer').textContent = 'unlocked';
+      document.getElementById('tag-drawer').classList.add('done');
+      checkProgress();
+    }
+  } else {
+    sfx('error');
+    msg.style.color = 'var(--danger)';
+    msg.textContent = 'INCORRECT.';
+    const input = document.getElementById('drawer-input');
+    input.classList.add('shake-el');
+    setTimeout(()=>input.classList.remove('shake-el'), 400);
+  }
+});
+document.getElementById('surprise-btn').addEventListener('click', ()=>{
+  sfx('click');
+  const p = document.getElementById('surprise-text');
+  let next;
+  do { next = surpriseLines[Math.floor(Math.random()*surpriseLines.length)]; } while(next === p.textContent && surpriseLines.length>1);
+  p.textContent = next;
+});
+
+/* ================= ROOM 04: BUTTON ================= */
+document.getElementById('card-button').querySelector('button').addEventListener('click', ()=>{
+  sfx('open');
+  openOverlay('overlay-button');
+});
+let pressCount = 0;
+const outcomes = [
+  {effect:'shake', msg:'WHAT HAVE YOU DONE 😭'},
+  {effect:'lights', msg:"...it's dark. why is it dark."},
+  {effect:'alarm', msg:'🚨 INTRUDER DETECTED 🚨 (it is you)'},
+  {effect:'shake', msg:'ERROR ERROR ERROR (fake, relax)'},
+  {effect:'none', msg:"Nothing happened. Anticlimactic, I know. (psst: digit four is 3)"},
+  {effect:'lights', msg:'The button regrets nothing.'}
+];
+// shuffle once so all outcomes are guaranteed to appear, in a "random" order
+const shuffled = outcomes.slice();
+for(let i=shuffled.length-1;i>0;i--){
+  const j = Math.floor(Math.random()*(i+1));
+  [shuffled[i],shuffled[j]] = [shuffled[j],shuffled[i]];
+}
+document.getElementById('the-button').addEventListener('click', ()=>{
+  pressCount++;
+  document.getElementById('press-count').textContent = 'presses: ' + pressCount;
+  const outcome = shuffled[(pressCount-1) % shuffled.length];
+  triggerOutcome(outcome);
+});
+function triggerOutcome(outcome){
+  if(outcome.effect === 'shake'){
+    sfx('glitch');
+    document.body.classList.add('shake');
+    setTimeout(()=>document.body.classList.remove('shake'), 500);
+  } else if(outcome.effect === 'lights'){
+    sfx('glitch');
+    document.body.classList.add('lights-off');
+    setTimeout(()=>document.body.classList.remove('lights-off'), 1600);
+  } else if(outcome.effect === 'alarm'){
+    sfx('alarm');
+    document.body.classList.add('alarm-active');
+    document.querySelector('.alarm-overlay') || createAlarmOverlay();
+    document.querySelector('.alarm-overlay').textContent = outcome.msg;
+    setTimeout(()=>{ document.body.classList.remove('alarm-active'); }, 1800);
+  }
+  setTimeout(()=>toast(outcome.msg), outcome.effect==='none' ? 50 : 250);
+}
+function createAlarmOverlay(){
+  const d = document.createElement('div');
+  d.className = 'alarm-overlay';
+  document.body.appendChild(d);
+}
+createAlarmOverlay();
+
+/* ================= ROOM 05: WALL ================= */
+document.getElementById('card-wall').querySelector('button').addEventListener('click', ()=>{
+  sfx('open');
+  openOverlay('overlay-wall');
+});
+const symbolChars = ['★','▲','●','✦','✧','▓','◆','☍','✕','◈','☾','▣'];
+const wallMessages = [
+  "You weren't supposed to click this.",
+  "Bro really clicked everything.",
+  "Okay detective, calm down 😭",
+  "There's nothing here. Or is there?",
+  "Stop clicking the wall. Or don't, I'm not the wall police.",
+  "This symbol means nothing. I made it up just now.",
+  "Fun fact: digit three is 2. Don't tell the others.",
+  "Still here? Respect.",
+  "404: joke not found.",
+  "This one's just a smudge. Congrats on clicking a smudge.",
+  "The wall has no comment."
+];
+let wallFound = false;
+const wallGrid = document.getElementById('wall-grid');
+const secretIndex = Math.floor(Math.random()*symbolChars.length);
+symbolChars.forEach((ch, i)=>{
+  const el = document.createElement('div');
+  el.className = 'symbol';
+  el.textContent = ch;
+  if(i === secretIndex) el.dataset.secret = 'true';
+  el.addEventListener('click', ()=>{
+    sfx('click');
+    if(el.dataset.secret === 'true'){
+      el.classList.add('found-secret');
+      if(!wallFound){
+        wallFound = true;
+        sfx('success');
+        toast('You found the actual secret.');
+        progress.wall = true;
+        document.getElementById('tag-wall').textContent = 'secret found';
+        document.getElementById('tag-wall').classList.add('done');
+        checkProgress();
+      } else {
+        toast('Already found this one, detective.');
+      }
+    } else {
+      toast(wallMessages[i % wallMessages.length]);
+    }
+  });
+  wallGrid.appendChild(el);
+});
+
+/* ================= FINAL ROOM ================= */
+document.getElementById('access-float').addEventListener('click', ()=>{
+  sfx('unlock');
+  document.getElementById('room').classList.add('hidden');
+  document.getElementById('final-room').classList.remove('hidden');
+});
+
+document.getElementById('btn-onemore').addEventListener('click', ()=>{
+  document.getElementById('final-btn-row').classList.add('hidden');
+  document.getElementById('final-message').classList.remove('hidden');
+});
+document.getElementById('btn-nope').addEventListener('click', ()=>{
+  document.getElementById('final-btn-row').classList.add('hidden');
+  document.getElementById('final-nope').classList.remove('hidden');
+});
+document.getElementById('btn-curious').addEventListener('click', ()=>{
+  document.getElementById('final-btn-row').classList.add('hidden');
+  document.getElementById('final-curious').classList.remove('hidden');
+});
+let curiousClicks = 0;
+const curiousFacts = [
+  "This room took way more effort than it looks like. On purpose.",
+  "There is no hidden room 06. Probably.",
+  "You could've closed this tab at any point. You didn't.",
+  "That's genuinely it. I told you it was small."
+];
+document.getElementById('curious-star').addEventListener('click', ()=>{
+  sfx('click');
+  curiousClicks++;
+  const result = document.getElementById('curious-result');
+  result.classList.remove('hidden');
+  if(curiousClicks >= 4){
+    result.textContent = "Okay that's enough curiosity for today.";
+  } else {
+    result.textContent = curiousFacts[curiousClicks-1];
+  }
+});
+
+function endSession(){
+  sfx('glitch');
+  document.getElementById('final-room').classList.add('hidden');
+  document.getElementById('terminated').classList.remove('hidden');
+}
+document.getElementById('btn-exit').addEventListener('click', endSession);
+document.getElementById('btn-exit2').addEventListener('click', endSession);
+document.getElementById('reopen-link').addEventListener('click', (e)=>{
+  e.preventDefault();
+  location.reload();
+});
+
+/* ================= EASTER EGGS ================= */
+// logo click x5
+let logoClicks = 0;
+let logoTimer = null;
+document.getElementById('logo').addEventListener('click', ()=>{
+  sfx('click');
+  logoClicks++;
+  clearTimeout(logoTimer);
+  logoTimer = setTimeout(()=>{ logoClicks = 0; }, 2500);
+  if(logoClicks >= 5){
+    logoClicks = 0;
+    document.body.classList.add('shake');
+    setTimeout(()=>document.body.classList.remove('shake'), 500);
+    toast('okay stop clicking me 😭');
+  }
+});
+
+// tiny dot
+document.getElementById('tiny-dot').addEventListener('click', ()=>{
+  sfx('click');
+  toast('You have entirely too much free time. Respect. 🕵️');
+});
+
+// konami code
+const konami = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+let konamiPos = 0;
+document.addEventListener('keydown', (e)=>{
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if(key === konami[konamiPos]){
+    konamiPos++;
+    if(konamiPos === konami.length){
+      konamiPos = 0;
+      sfx('success');
+      toast('You found a keyboard secret. Nerd. 🕹️');
+    }
+  } else {
+    konamiPos = (key === konami[0]) ? 1 : 0;
+  }
+});
+
+})();
+</script>
+</body>
+</html>
